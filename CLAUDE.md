@@ -242,7 +242,19 @@ When using Abridge as a theme (submodule):
 - **Security headers**: Can be set via `netlify.toml` or as meta tags in config.toml
 - **Syntax highlighting**: giallo via `[markdown] highlighting = {theme = "github-dark", style = "class"}`; the emitted `.z-N` classes are colored in `sass/abridge.scss` (see Template System)
 - **Testing offline**: Build with `npm run offline` then open `public/index.html` directly
-- **Deployment (Cloudflare Pages)**: a push to `main` auto-deploys. The Pages build command downloads Zola from GitHub releases using the dashboard variable `ZOLA_VERSION` (0.23.6) and runs `npm run abridge` on `NODE_VERSION` 24 (build system v3). When bumping Zola, update `ZOLA_VERSION` in the Pages project settings (production and preview) together with `theme.toml` and `netlify.toml`; the latter is only read by Netlify.
+- **Deployment (Cloudflare Pages)**: a push to `main` auto-deploys. The Pages build command downloads Zola from GitHub releases using the dashboard variable `ZOLA_VERSION` (0.23.6) and runs `npm run abridge` on `NODE_VERSION` 24 (build system v3). When bumping Zola, update `ZOLA_VERSION` in the Pages project settings (production and preview) together with `theme.toml`, `netlify.toml` and `ZOLA_VERSION` in `.github/workflows/ci.yml`; `netlify.toml` is only read by Netlify.
+
+## CI and Dependency Updates
+
+- **`.github/workflows/ci.yml`** runs on push to `main`, on pull requests, weekly (Monday 00:00 UTC) and manually. Jobs:
+  - `build`: installs Zola (`ZOLA_VERSION`) and Node (`NODE_VERSION` 24), then runs `npm ci` and `npm run abridge`.
+  - `npm audit`: runs `npm audit --omit=dev --audit-level=high`.
+  - `dependency review`: pull requests only; fails on moderate or higher.
+- **`.github/dependabot.yml`** opens weekly grouped updates for `npm` and `github-actions` (Monday, Asia/Seoul). Version updates wait for a cooldown (7 days, 14 for npm majors). Security updates skip the cooldown and come in their own `npm-security` group. Commit prefixes are `chore(deps)` (npm) and `ci(deps)` (actions).
+- **`.github/workflows/dependabot-auto-merge.yml`** enables squash auto-merge on Dependabot patch/minor PRs. Major updates need manual review. A merge to `main` deploys to Cloudflare Pages.
+- **Repository settings** the auto-merge depends on (not in git): "Allow auto-merge" is on. The ruleset `main: require CI build` requires the `build` check from GitHub Actions on `main`, with a repository-admin bypass so direct pushes to `main` still work. If you rename the `build` job, update the ruleset too, or Dependabot PRs will wait forever. If you turn auto-merge on without that ruleset, PRs merge without CI.
+- **Action pinning**: workflow actions are pinned to commit SHAs with a `# vX.Y.Z` comment, and Dependabot updates both. Keep the same form when adding an action.
+- Pushing changes under `.github/workflows/` needs a `gh` token with the `workflow` scope (`gh auth refresh -h github.com -s workflow`).
 
 ## Dependencies
 
@@ -255,3 +267,5 @@ When using Abridge as a theme (submodule):
   - uglify-js
 
 Install Node dependencies: `npm install`
+
+`package.json` has `"overrides": {"glob": "^14.0.7"}` because replace-in-file 9.0.0 pins glob ^13, which pulls in vulnerable glob/minimatch versions. Remove the override once a replace-in-file release depends on a patched glob.
